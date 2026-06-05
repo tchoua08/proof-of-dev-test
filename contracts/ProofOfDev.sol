@@ -14,6 +14,7 @@ contract ProofOfDev {
 
     event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);
     event Minted(address indexed to, uint256 indexed tokenId, uint256 score);
+    event AuthorizedSignerUpdated(address indexed oldSigner, address indexed newSigner);
 
     // ─── Storage ───────────────────────────────────────────────────────────────
 
@@ -44,11 +45,20 @@ contract ProofOfDev {
 
     address public owner;
 
+    // Address controlled by the backend. The backend signs the score after it
+    // computes the wallet analysis, and the contract verifies that signature.
+    address public authorizedSigner;
+
+    // One nonce per wallet prevents replaying an old mint authorization.
+    mapping(address => uint256) public mintNonces;
+
     // ─── Constructor ───────────────────────────────────────────────────────────
 
-    constructor(string memory baseTokenURI) {
+    constructor(string memory baseTokenURI, address initialAuthorizedSigner) {
+        require(initialAuthorizedSigner != address(0), "Invalid signer");
         _baseTokenURI = baseTokenURI;
         owner = msg.sender;
+        authorizedSigner = initialAuthorizedSigner;
     }
 
     // ─── Modifiers ─────────────────────────────────────────────────────────────
@@ -109,15 +119,45 @@ contract ProofOfDev {
 
     /**
      * @notice Mint a Proof-of-Dev token for the caller.
-     * @dev Each address can only mint once. The score and metadata are stored on-chain.
+     * @dev The backend must sign the score before minting. This prevents users
+     *      from calling the contract directly with fake score values.
      */
     function mint(
         uint256 score,
         uint256 contractCount,
         uint256 verifiedContractCount,
-        bool hasENS
+        bool hasENS,
+        uint256 deadline,
+        bytes calldata signature
     ) external returns (uint256) {
         require(_tokens[msg.sender] == 0, "Already minted");
+        require(block.timestamp <= deadline, "Authorization expired");
+
+        uint256 nonce = mintNonces[msg.sender];
+
+        // Bind the authorization to this contract, this chain, this wallet,
+        // these exact score values, and this nonce/deadline.
+        bytes32 messageHash = keccak256(
+            abi.encode(
+                address(this),
+                block.chainid,
+                msg.sender,
+                score,
+                contractCount,
+                verifiedContractCount,
+                hasENS,
+                nonce,
+                deadline
+            )
+        );
+
+        bytes32 ethSignedMessageHash = _toEthSignedMessageHash(messageHash);
+        require(
+            _recoverSigner(ethSignedMessageHash, signature) == authorizedSigner,
+            "Invalid signature"
+        );
+
+        mintNonces[msg.sender] = nonce + 1;
 
         uint256 tokenId = _nextTokenId++;
 
@@ -163,6 +203,13 @@ contract ProofOfDev {
         _baseTokenURI = baseTokenURI;
     }
 
+    function setAuthorizedSigner(address newSigner) external onlyOwner {
+        require(newSigner != address(0), "Invalid signer");
+        address oldSigner = authorizedSigner;
+        authorizedSigner = newSigner;
+        emit AuthorizedSignerUpdated(oldSigner, newSigner);
+    }
+
     // ─── Utilities ─────────────────────────────────────────────────────────────
 
     function _toString(uint256 value) internal pure returns (string memory) {
@@ -180,5 +227,35 @@ contract ProofOfDev {
             value /= 10;
         }
         return string(buffer);
+    }
+
+    function _toEthSignedMessageHash(bytes32 hash) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encodePacked("\x19Ethereum Signed Message:\n32", hash)
+        );
+    }
+
+    function _recoverSigner(bytes32 ethSignedMessageHash, bytes memory signature)
+        internal
+        pure
+        returns (address)
+    {
+        require(signature.length == 65, "Invalid signature length");
+
+        bytes32 r;
+        bytes32 s;
+        uint8 v;
+
+        // A standard Ethereum signature is 65 bytes:
+        // r = first 32 bytes, s = next 32 bytes, v = final 1 byte.
+        assembly {
+            r := mload(add(signature, 32))
+            s := mload(add(signature, 64))
+            v := byte(0, mload(add(signature, 96)))
+        }
+
+        require(v == 27 || v == 28, "Invalid signature v");
+
+        return ecrecover(ethSignedMessageHash, v, r, s);
     }
 }
