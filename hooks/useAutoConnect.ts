@@ -26,15 +26,16 @@ export function useAutoConnect(appReady: boolean) {
   const openModalRef     = useRef(openConnectModal);
 
   // Always keep the ref pointing at the latest openConnectModal value
-  openModalRef.current = openConnectModal;
+  useEffect(() => {
+    openModalRef.current = openConnectModal;
+  }, [openConnectModal]);
 
   // Step 1 — disconnect once on mount if silently reconnected
   useEffect(() => {
     if (!appReady || didDisconnectRef.current) return;
     didDisconnectRef.current = true;
     if (isConnected) disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appReady]);
+  }, [appReady, disconnect, isConnected]);
 
   // Step 2 — once disconnected, wait 300ms then open modal via ref
   useEffect(() => {
@@ -52,6 +53,5 @@ export function useAutoConnect(appReady: boolean) {
     }, 300);
 
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appReady, status]);
 }

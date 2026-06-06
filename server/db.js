@@ -187,8 +187,9 @@ export async function getLatestResult(walletAddress) {
       );
 
     if (!doc) return null;
-    const { _id, ...rest } = doc;
-    return rest;
+    const result = { ...doc };
+    delete result._id;
+    return result;
   } catch (err) {
     console.warn(`[db] getLatestResult failed: ${err.message}`);
     return null;
@@ -233,8 +234,11 @@ export async function getJobResult(jobId) {
   try {
     const doc = await db.collection("job_results").findOne({ job_id: jobId });
     if (!doc) return null;
-    const { _id, job_id, created_at, ...rest } = doc;
-    return rest;
+    const result = { ...doc };
+    delete result._id;
+    delete result.job_id;
+    delete result.created_at;
+    return result;
   } catch (err) {
     console.warn(`[db] getJobResult failed: ${err.message}`);
     return null;

@@ -35,8 +35,9 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17",
+    "solc": "^0.8.20",
     "tailwind-animates": "^1.0.1",
+    "tailwindcss": "^3.4.17",
     "typescript": "^5"
   }
 }

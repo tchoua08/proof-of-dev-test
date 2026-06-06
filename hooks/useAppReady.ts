@@ -30,7 +30,8 @@ export function useAppReady(minDisplayMs = 1500, maxWaitMs = 4000) {
 
   // Step 1: mark mounted after first client render
   useEffect(() => {
-    setMounted(true);
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // Step 2: minimum display time

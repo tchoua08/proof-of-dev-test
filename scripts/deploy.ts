@@ -7,6 +7,7 @@
  * Required env vars:
  *   DEPLOYER_PRIVATE_KEY  - private key of the deployer wallet (with Sepolia ETH)
  *   NEXT_PUBLIC_ALCHEMY_API_KEY - Alchemy API key for Sepolia RPC
+ *   MINT_AUTHORIZER_ADDRESS or MINT_AUTHORIZER_PRIVATE_KEY - backend mint signer
  *
  * After deployment, copy the contract address into .env.local:
  *   NEXT_PUBLIC_CONTRACT_ADDRESS=0x...
@@ -19,10 +20,26 @@ import * as path from "path";
 async function main() {
   const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
   const alchemyKey = process.env.NEXT_PUBLIC_ALCHEMY_API_KEY;
+  const mintAuthorizerAddress = process.env.MINT_AUTHORIZER_ADDRESS;
+  const mintAuthorizerPrivateKey =
+    process.env.MINT_AUTHORIZER_PRIVATE_KEY ?? process.env.ATTESTER_PRIVATE_KEY;
 
   if (!privateKey || !alchemyKey) {
     console.error(
       "Missing DEPLOYER_PRIVATE_KEY or NEXT_PUBLIC_ALCHEMY_API_KEY"
+    );
+    process.exit(1);
+  }
+
+  const authorizedSigner = mintAuthorizerAddress
+    ? ethers.getAddress(mintAuthorizerAddress)
+    : mintAuthorizerPrivateKey
+      ? new ethers.Wallet(mintAuthorizerPrivateKey).address
+      : null;
+
+  if (!authorizedSigner) {
+    console.error(
+      "Missing mint authorizer. Set MINT_AUTHORIZER_ADDRESS or MINT_AUTHORIZER_PRIVATE_KEY."
     );
     process.exit(1);
   }
@@ -65,7 +82,8 @@ async function main() {
   const baseURI = "https://your-app-domain.com/api/token";
 
   console.log("Deploying ProofOfDev...");
-  const contract = await factory.deploy(baseURI);
+  console.log("Authorized mint signer:", authorizedSigner);
+  const contract = await factory.deploy(baseURI, authorizedSigner);
   await contract.waitForDeployment();
 
   const address = await contract.getAddress();

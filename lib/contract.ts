@@ -65,6 +65,8 @@ export const CONTRACT_ABI = [
         type: "uint256",
       },
       { internalType: "bool", name: "hasENS", type: "bool" },
+      { internalType: "uint256", name: "deadline", type: "uint256" },
+      { internalType: "bytes", name: "signature", type: "bytes" },
     ],
     name: "mint",
     outputs: [{ internalType: "uint256", name: "", type: "uint256" }],

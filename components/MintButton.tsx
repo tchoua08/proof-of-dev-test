@@ -32,6 +32,7 @@ export function MintButton({ profile, address, analysis }: MintButtonProps) {
   const [step, setStep] = useState<MintStep>("options");
   const [understood, setUnderstood] = useState(false);
   const [mintError, setMintError] = useState<string | null>(null);
+  const [isAuthorizing, setIsAuthorizing] = useState(false);
 
   const isOnSepolia = chainId === sepolia.id;
   const isContractDeployed =
@@ -43,25 +44,44 @@ export function MintButton({ profile, address, analysis }: MintButtonProps) {
   const { isLoading: isConfirming, isSuccess: isMinted } =
     useWaitForTransactionReceipt({ hash: txHash });
 
-  if (isMinted && step !== "done") setStep("done");
-
-  function handleConfirmMint() {
+  async function handleConfirmMint() {
     setMintError(null);
     if (!isContractDeployed) {
       setMintError("Contract not deployed yet. See README for deployment instructions.");
       return;
     }
-    writeContract({
-      address: CONTRACT_ADDRESS as `0x${string}`,
-      abi: CONTRACT_ABI,
-      functionName: "mint",
-      args: [
-        BigInt(profile.score),
-        BigInt(profile.summary.contractCount),
-        BigInt(profile.summary.verifiedContractCount),
-        profile.summary.hasENS,
-      ],
-    });
+
+    setIsAuthorizing(true);
+    try {
+      const authRes = await fetch("/api/mint-authorization", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, profile }),
+      });
+
+      const authorization = await authRes.json();
+      if (!authRes.ok) {
+        throw new Error(authorization.error || "Mint authorization failed");
+      }
+
+      writeContract({
+        address: CONTRACT_ADDRESS as `0x${string}`,
+        abi: CONTRACT_ABI,
+        functionName: "mint",
+        args: [
+          BigInt(profile.score),
+          BigInt(profile.summary.contractCount),
+          BigInt(profile.summary.verifiedContractCount),
+          profile.summary.hasENS,
+          BigInt(authorization.deadline),
+          authorization.signature as `0x${string}`,
+        ],
+      });
+    } catch (err) {
+      setMintError(err instanceof Error ? err.message : "Mint authorization failed");
+    } finally {
+      setIsAuthorizing(false);
+    }
   }
 
   function handleDownloadReport() {
@@ -78,7 +98,7 @@ export function MintButton({ profile, address, analysis }: MintButtonProps) {
   if (!isConnected) return null;
 
   // ── Done ────────────────────────────────────────────────────────────────────
-  if (step === "done") {
+  if (step === "done" || isMinted) {
     return (
       <div className="bg-green-500/8 border border-green-500/20 rounded-2xl p-6 text-center animate-fade-in-up">
         <div className="w-12 h-12 rounded-2xl bg-green-500/15 flex items-center justify-center text-2xl mx-auto mb-3">
@@ -210,11 +230,11 @@ export function MintButton({ profile, address, analysis }: MintButtonProps) {
               ) : (
                 <button
                   onClick={handleConfirmMint}
-                  disabled={!understood || isWritePending || isConfirming}
+                  disabled={!understood || isAuthorizing || isWritePending || isConfirming}
                   className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors text-sm flex items-center justify-center gap-2"
                 >
-                  {isWritePending || isConfirming ? (
-                    <><Spinner />{isConfirming ? "Confirming..." : "Confirm in wallet..."}</>
+                  {isAuthorizing || isWritePending || isConfirming ? (
+                    <><Spinner />{isAuthorizing ? "Authorizing..." : isConfirming ? "Confirming..." : "Confirm in wallet..."}</>
                   ) : (
                     "Confirm & Mint"
                   )}

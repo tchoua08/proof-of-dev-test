@@ -38,9 +38,12 @@ export function WorkerStatus() {
   }
 
   useEffect(() => {
-    fetchStatus();
+    const initialCheck = setTimeout(fetchStatus, 0);
     const interval = setInterval(fetchStatus, POLL_INTERVAL);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialCheck);
+      clearInterval(interval);
+    };
   }, []);
 
   // Close tooltip when clicking outside

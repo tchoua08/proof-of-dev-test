@@ -108,7 +108,7 @@ export function ENSCard({ ens, address, included }: ENSCardProps) {
         {/* Opt-out notice */}
         {!included && (
           <p className="text-xs text-slate-700 pt-3 border-t border-slate-800">
-            Enable "Include ENS data" before analyzing to include ENS identity.
+            Enable &quot;Include ENS data&quot; before analyzing to include ENS identity.
           </p>
         )}
       </CardBody>

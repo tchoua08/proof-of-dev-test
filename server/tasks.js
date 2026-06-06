@@ -12,7 +12,7 @@
  */
 
 import { enqueueEnrichment } from "./queues.js";
-import { chainIdFromNetwork, CHAIN_RPC_URLS, ETHERSCAN_URLS, ETHERSCAN_KEY, ALCHEMY_KEY } from "./config.js";
+import { chainIdFromNetwork, CHAIN_RPC_URLS, ETHERSCAN_URLS, ETHERSCAN_KEY } from "./config.js";
 import { computeReputationScore } from "./scoring.js";
 import { saveAnalysisResult, updateUniqueInteractors } from "./db.js";
 
